@@ -498,7 +498,7 @@ struct NeedsRow: View {
 /// What clicking a ding will do, in a sentence.
 func openDescription(_ ding: Ding) -> String {
     if ding.link != nil {
-        if ding.site == "mail.superhuman.com" { return "Click to find this email in Superhuman." }
+        if let mail = ding.site.flatMap(MailSite.init(rawValue:)) { return "Click to find this email in \(mail.name)." }
         return "Click to open this conversation in \(ding.appName)."
     }
     return ding.isIdentified ? "Click to open \(ding.site ?? ding.appName)." : "macOS played this sound for a notification."

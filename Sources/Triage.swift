@@ -12,9 +12,11 @@ struct TriageInput {
     let subtitle: String
     let body: String
     var isDirectMessage = false
+    var isEmail = false
 
     var text: String { [title, subtitle, body].filter { !$0.isEmpty }.joined(separator: " | ") }
-    var line: String { "\(app)\(isDirectMessage ? " (direct message)" : "") | \(String(text.prefix(400)))" }
+    /// What the model sees. All email uses the label its examples use; it sorts worse on an unfamiliar one.
+    var line: String { "\(isEmail ? "Superhuman" : app)\(isDirectMessage ? " (direct message)" : "") | \(String(text.prefix(400)))" }
 }
 
 struct TriageResult: Equatable {
@@ -176,7 +178,7 @@ enum OnDeviceModel {
         guard n.body.count + n.subtitle.count > 60 else { return nil }
         #if canImport(FoundationModels)
         if #available(macOS 26.0, *) {
-            let place = n.app == "Superhuman" ? "by email" : "on \(n.app)"
+            let place = n.isEmail ? "by email" : "on \(n.app)"
             let subject = n.subtitle.isEmpty ? "" : ", subject \(n.subtitle)"
             let prompt = "From \(n.title) \(place)\(subject): \(String(n.body.prefix(500)))"
             let session = LanguageModelSession(model: model, instructions: askInstructions)

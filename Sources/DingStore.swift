@@ -52,8 +52,16 @@ extension Ding {
         for mention in [name, name.split(separator: " ").first.map(String.init) ?? "", NSUserName()] where !mention.isEmpty {
             text = text.replacingOccurrences(of: "@" + mention, with: "@you", options: .caseInsensitive)
         }
-        return TriageInput(app: site == "mail.superhuman.com" ? "Superhuman" : appName, title: title ?? "",
-                           subtitle: subtitle ?? "", body: text, isDirectMessage: isDirectMessage ?? false)
+        let mail = site.flatMap(MailSite.init(rawValue:))
+        var subject = subtitle ?? ""
+        if mail == .gmail {
+            // The browser's subtitle is just the site; the subject is in the body.
+            let parts = MailSite.gmailParts(text)
+            subject = parts?.subject ?? ""
+            text = parts?.preview ?? text
+        }
+        return TriageInput(app: mail?.name ?? appName, title: title ?? "", subtitle: subject, body: text,
+                           isDirectMessage: isDirectMessage ?? false, isEmail: mail != nil)
     }
 }
 
@@ -345,7 +353,8 @@ final class DingStore: ObservableObject {
         let recent = dings.filter { item.ids.contains($0.id) }.prefix(4).reversed().map(\.triageInput)
         let main = item.ding.triageInput
         return TriageInput(app: main.app, title: main.title, subtitle: main.subtitle,
-                           body: recent.map(\.body).joined(separator: " / "), isDirectMessage: main.isDirectMessage)
+                           body: recent.map(\.body).joined(separator: " / "), isDirectMessage: main.isDirectMessage,
+                           isEmail: main.isEmail)
     }
 
     func markDone(_ ids: [UUID]) {

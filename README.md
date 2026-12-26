@@ -11,7 +11,7 @@ A floating desktop widget + menu bar item that tells you which app (or website) 
 | Non-app audio tap | Sounds macOS plays for notification banners and alerts | System Audio Recording |
 | Notification database | Which app/site sent it and what it said; matched to the sound by time | Full Disk Access |
 
-Clicking a ding opens the exact Slack message or Messages conversation, or searches Superhuman for the email's subject. Anything else opens the app, or the sending site in the browser that showed it. Hover a row to open notification settings for that app or stop tracking it.
+Clicking a ding opens the exact Slack message or Messages conversation, or searches Superhuman or Gmail (in a browser) for the email's subject. With several Gmail accounts, the search runs in the first one. Anything else opens the app, or the sending site in the browser that showed it. Hover a row to open notification settings for that app or stop tracking it.
 
 ## Needs you
 

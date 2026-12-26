@@ -1,5 +1,27 @@
 import Foundation
 
+/// Webmail whose notifications are treated as email rather than as a website.
+enum MailSite: String {
+    case superhuman = "mail.superhuman.com"
+    case gmail = "mail.google.com"
+
+    var name: String {
+        switch self {
+        case .superhuman: return "Superhuman"
+        case .gmail: return "Gmail"
+        }
+    }
+
+    /// Gmail puts the subject on the first line of the body and a preview below it.
+    /// nil when there's no clear line break, since a wrong guess would search for nothing useful.
+    static func gmailParts(_ body: String?) -> (subject: String, preview: String)? {
+        let lines = (body ?? "").components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard lines.count > 1 else { return nil }
+        return (lines[0], lines.dropFirst().joined(separator: " "))
+    }
+}
+
 /// Where a notification came from, as precisely as its database record allows.
 struct NotificationOrigin {
     /// Opens the exact conversation / message / email search. nil = just open the app or site.
@@ -29,16 +51,24 @@ struct NotificationOrigin {
         default:
             let origin = Self.browserOrigin(request["usda"] as? Data)
             if origin?.host == Self.superhumanExtension {
-                site = "mail.superhuman.com"
+                site = MailSite.superhuman.rawValue
                 link = identifier.contains("-EMAIL-") ? Self.superhumanSearch(subject: subtitle) : nil
                 if identifier.contains("-EMAIL-") { thread = subtitle.map { "email:" + Self.baseSubject($0) } }
             } else if let origin, origin.scheme == "https" {
                 site = origin.host
+                if origin.host == MailSite.gmail.rawValue { attachGmail(request["body"] as? String) }
             } else if let subtitle, Self.isDomain(subtitle) {
                 // Whole subtitle only: a domain mentioned inside someone's text isn't the sender.
                 site = subtitle.lowercased()
+                if site == MailSite.gmail.rawValue { attachGmail(request["body"] as? String) }
             }
         }
+    }
+
+    private mutating func attachGmail(_ body: String?) {
+        guard let subject = MailSite.gmailParts(body)?.subject else { return }
+        link = Self.gmailSearch(subject: subject)
+        thread = "email:" + Self.baseSubject(subject)
     }
 
     /// Slack IDs look like team|app|channel|timestamp, plus a second timestamp for thread replies.
@@ -63,13 +93,25 @@ struct NotificationOrigin {
     /// Superhuman notifications carry a message ID but neither the conversation ID nor the account,
     /// so search for the subject instead.
     static func superhumanSearch(subject: String?) -> URL? {
+        subjectQuery(subject).flatMap { URL(string: "https://mail.superhuman.com/search/" + $0) }
+    }
+
+    /// Opens in whichever Gmail account is first in the browser.
+    static func gmailSearch(subject: String?) -> URL? {
+        subjectQuery(subject).flatMap { URL(string: "https://mail.google.com/mail/#search/" + $0) }
+    }
+
+    private static func subjectQuery(_ subject: String?) -> String? {
         guard let subject else { return nil }
-        let clean = baseSubject(subject).replacingOccurrences(of: "\"", with: " ")
+        var clean = baseSubject(subject).replacingOccurrences(of: "\"", with: " ")
+        // A shortened subject ends mid-word, which an exact search would never match.
+        if clean.hasSuffix("…") || clean.hasSuffix("...") {
+            clean = clean.split(separator: " ").dropLast().joined(separator: " ")
+        }
         guard !clean.isEmpty else { return nil }
         var allowed = CharacterSet.alphanumerics
         allowed.insert(charactersIn: "-_.~")
-        guard let query = "subject:\"\(clean)\"".addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
-        return URL(string: "https://mail.superhuman.com/search/" + query)
+        return "subject:\"\(clean)\"".addingPercentEncoding(withAllowedCharacters: allowed)
     }
 
     static func baseSubject(_ subject: String) -> String {
