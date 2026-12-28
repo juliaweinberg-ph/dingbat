@@ -216,7 +216,7 @@ struct CollapsedBar: View {
     @State private var glow = 0.0
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(AgeSchedule(latest: store.dings.first?.date)) { context in
             HStack(spacing: 11) {
                 if let ding = store.latestHeard {
                     Button { store.open(ding) } label: {
@@ -281,7 +281,7 @@ struct ExpandedWidget: View {
     @Namespace private var tabs
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        TimelineView(AgeSchedule(latest: store.dings.first?.date)) { context in
             VStack(spacing: 14) {
                 header(now: context.date)
                 // Needs you gets the whole height for its list.
@@ -1064,17 +1064,26 @@ struct Wiggle: ViewModifier {
     }
 }
 
+/// Redraws every second while the newest ding's age is shown in seconds, then every 15 seconds.
+struct AgeSchedule: TimelineSchedule {
+    let latest: Date?
+    func entries(from start: Date, mode: Mode) -> UnfoldFirstSequence<Date> {
+        sequence(first: start) { date in
+            let fresh = latest.map { date.timeIntervalSince($0) < 61 } ?? false
+            return date.addingTimeInterval(fresh ? 1 : 15)
+        }
+    }
+}
+
 struct LiveLabel: View {
     let text: String
-    @State private var pulse = false
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(Theme.accent).frame(width: 6, height: 6)
-                .shadow(color: Theme.accent.opacity(pulse ? 0.9 : 0.2), radius: pulse ? 4 : 1)
-                .animation(.easeInOut(duration: 1.4).repeatForever(), value: pulse)
+                // A steady glow: an endless pulse redraws the widget all day.
+                .shadow(color: Theme.accent.opacity(0.7), radius: 3)
             Text(text).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
         }
-        .onAppear { pulse = true }
     }
 }
 

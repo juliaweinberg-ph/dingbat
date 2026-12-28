@@ -22,6 +22,12 @@ final class AudioWatcher {
         var tap: ProcessTap?
         var tapReadyAt: Date?
         var tapPending = false
+        var listener: CA.Listener?
+        /// macOS said the app started playing; true even if it has already stopped again.
+        var startedSinceRefresh = false
+        /// Has any audio open, input or output. macOS doesn't announce playback that starts while
+        /// the app already has the mic open, so only these processes are checked often.
+        var active = false
     }
 
     private struct Source {
@@ -68,6 +74,8 @@ final class AudioWatcher {
     private var silent = false
     private var timer: Timer?
     private var tick = 0
+    private var processListListener: CA.Listener?
+    private var needsRefresh = true
     private let setupQueue = DispatchQueue(label: "ding.tap.setup", qos: .userInitiated)
     private static let systemKey = "__system__"
 
@@ -77,6 +85,10 @@ final class AudioWatcher {
 
     func start() {
         outputUID = CA.defaultOutputUID()
+        // macOS tells us when processes come and go, and (per process) when they start or stop playing.
+        processListListener = CA.Listener(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList) { [weak self] in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refreshProcesses(Date()) } }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.step() }
         }
@@ -89,6 +101,7 @@ final class AudioWatcher {
         store.preciseAudio = enabled
         debugLog("precise audio: \(enabled)")
         if !enabled { tearDownTaps() }
+        needsRefresh = true
     }
 
     /// Silent mode: mute dings as they play (app sounds and notification banners), keep logging.
@@ -98,6 +111,7 @@ final class AudioWatcher {
         debugLog("silent mode: \(enabled)")
         systemTap?.setMuted(enabled)
         applyMuting(Date())
+        needsRefresh = true
     }
 
     // MARK: Loop
@@ -105,7 +119,9 @@ final class AudioWatcher {
     private func step() {
         let now = Date()
         tick += 1
-        if tick % 2 == 0 { refreshProcesses(now) }
+        // Changes arrive through listeners; the full check every 2 seconds is the safety net.
+        // Asking about every process many times a second kept macOS's audio service busy.
+        if needsRefresh || tick % 40 == 0 || (tick % 2 == 0 && activeOutputChanged()) { refreshProcesses(now) }
         if tick % 20 == 0 { checkOutputDevice() }
         guard tapsEnabled else { return }
 
@@ -153,7 +169,26 @@ final class AudioWatcher {
         }
     }
 
+    private func activeOutputChanged() -> Bool {
+        procs.contains { $0.value.active && CA.isRunningOutput($0.key) != $0.value.running }
+    }
+
+    private func listenForOutput(_ object: AudioObjectID) -> CA.Listener? {
+        // IsRunningOutput itself never sends notifications (macOS 26), but IsRunning does.
+        CA.Listener(object, kAudioProcessPropertyIsRunning) { [weak self] in
+            let started = CA.isRunningOutput(object) // read now: a short ding can be over before main gets to it
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.procs[object] != nil else { return }
+                    if started { self.procs[object]?.startedSinceRefresh = true }
+                    self.refreshProcesses(Date())
+                }
+            }
+        }
+    }
+
     private func refreshProcesses(_ now: Date) {
+        needsRefresh = false
         let objects = CA.processObjects()
         let alive = Set(objects)
         for (object, proc) in procs where !alive.contains(object) {
@@ -169,13 +204,18 @@ final class AudioWatcher {
                 let isSystem = bundle == "systemsoundserverd"
                 let app = (pid == getpid() || isSystem) ? nil : resolver.app(forPID: pid)
                 procs[object] = Proc(app: app, isSystemSounds: isSystem, isSelf: pid == getpid(),
-                                     keepAudible: Self.alwaysAudible.contains(bundle ?? ""))
+                                     keepAudible: Self.alwaysAudible.contains(bundle ?? ""),
+                                     listener: app == nil ? nil : listenForOutput(object))
             }
             guard var proc = procs[object] else { continue }
 
             if proc.isSystemSounds { continue }
             guard let app = proc.app else { continue }
+            let started = proc.startedSinceRefresh
+            proc.startedSinceRefresh = false
             if store.ignored.contains(app.bundleID) {
+                procs[object]?.startedSinceRefresh = false
+                procs[object]?.active = false
                 // Newly ignored: stop listening to it (applyMuting has already unmuted it).
                 if let tap = proc.tap, !tap.isMuted {
                     tap.invalidate()
@@ -185,7 +225,7 @@ final class AudioWatcher {
                 continue
             }
 
-            let running = CA.isRunningOutput(object)
+            let running = started || CA.isRunningOutput(object)
             if running {
                 proc.lastRunning = now
                 if !proc.running { processStartedOutput(object, proc: &proc, app: app, now: now) }
@@ -199,8 +239,10 @@ final class AudioWatcher {
                 proc.tapReadyAt = nil
             }
             proc.running = running
+            proc.active = CA.uint32(object, kAudioProcessPropertyIsRunning) != 0
             procs[object] = proc
             appRunning[app.bundleID] = (appRunning[app.bundleID] ?? false) || running
+            if started { needsRefresh = true } // it may have stopped already: look again on the next step
         }
 
         if tapsEnabled {
@@ -358,5 +400,6 @@ final class AudioWatcher {
         systemTap?.invalidate()
         systemTap = nil
         systemTapExclusions = []
+        needsRefresh = true
     }
 }

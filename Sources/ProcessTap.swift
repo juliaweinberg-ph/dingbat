@@ -12,6 +12,23 @@ enum CA {
                                    mElement: kAudioObjectPropertyElementMain)
     }
 
+    /// Calls `handler` (off the main thread) whenever a property changes, until released.
+    final class Listener {
+        private let object: AudioObjectID
+        private var address: AudioObjectPropertyAddress
+        private let block: AudioObjectPropertyListenerBlock
+        private static let queue = DispatchQueue(label: "ding.audio.changes", qos: .userInitiated)
+
+        init?(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, handler: @escaping () -> Void) {
+            self.object = object
+            address = CA.address(selector)
+            block = { _, _ in handler() }
+            guard AudioObjectAddPropertyListenerBlock(object, &address, Self.queue, block) == noErr else { return nil }
+        }
+
+        deinit { AudioObjectRemovePropertyListenerBlock(object, &address, Self.queue, block) }
+    }
+
     static func processObjects() -> [AudioObjectID] {
         var addr = address(kAudioHardwarePropertyProcessObjectList)
         var size: UInt32 = 0
