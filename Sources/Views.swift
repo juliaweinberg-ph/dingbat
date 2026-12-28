@@ -10,6 +10,10 @@ enum Theme {
                                       startPoint: .top, endPoint: .bottom)
     /// Text and glyphs sitting on the accent; chartreuse is too bright for white.
     static let onAccent = Color(red: 0.08, green: 0.1, blue: 0.02)
+    /// Lilac is the bat's own colour; chartreuse stays for anything that wants attention.
+    static let lilac = LinearGradient(colors: [Color(red: 0.80, green: 0.72, blue: 1.0), Color(red: 0.64, green: 0.53, blue: 1.0)],
+                                      startPoint: .top, endPoint: .bottom)
+    static let onLilac = Color(red: 0.11, green: 0.04, blue: 0.25)
     static let expandedRadius: CGFloat = 26
 
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
@@ -144,7 +148,7 @@ struct WidgetView: View {
             }
         }
         .environment(\.colorScheme, .dark)
-        // Ding Detective has no Dock icon, so the widget itself offers a way out.
+        // Dingbat has no Dock icon, so the widget itself offers a way out.
         .contextMenu {
             Button(store.collapsed ? "Expand" : "Collapse") { store.collapsed.toggle() }
             Toggle("Silent Mode", isOn: $store.silent)
@@ -152,7 +156,7 @@ struct WidgetView: View {
                 NSApp.windows.first { $0 is WidgetPanel }?.orderOut(nil)
             }
             Divider()
-            Button("Quit Ding Detective") { NSApp.terminate(nil) }
+            Button("Quit Dingbat") { NSApp.terminate(nil) }
         }
     }
 }
@@ -249,9 +253,9 @@ struct CollapsedBar: View {
                     if store.silent { SilentToggle(store: store) }
                 } else {
                     BrandMark(size: 36, ringing: store.lastHeardID)
-                        .tip("Ding Detective is listening. The next ding shows up here. Right-click for options.")
+                        .tip("Dingbat is listening. The next ding shows up here. Right-click for options.")
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Ding Detective").font(Theme.rounded(13.5, .semibold)).foregroundStyle(.white)
+                        Text("Dingbat").font(Theme.rounded(13.5, .semibold)).foregroundStyle(.white)
                         LiveLabel(text: store.silent ? "Silent · still logging" : "Listening")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -303,9 +307,9 @@ struct ExpandedWidget: View {
     private func header(now: Date) -> some View {
         HStack(spacing: 10) {
             BrandMark(size: 30, ringing: store.lastHeardID)
-                .tip("Ding Detective tells you which app or website made each notification sound. Right-click anywhere on the widget for more options.")
+                .tip("Dingbat tells you which app or website made each notification sound. Right-click anywhere on the widget for more options.")
             VStack(alignment: .leading, spacing: 1) {
-                Text("Ding Detective").font(Theme.rounded(14.5, .semibold)).foregroundStyle(.white)
+                Text("Dingbat").font(Theme.rounded(14.5, .semibold)).foregroundStyle(.white)
                 let today = store.dings.filter { $0.heard && Calendar.current.isDateInToday($0.date) }.count
                 let state = store.silent ? "Silent" : "Listening"
                 LiveLabel(text: today == 0 ? state : "\(state) · \(today) today")
@@ -359,7 +363,7 @@ enum WidgetTab: String, CaseIterable {
         case .needs: return "Notifications from the last 24 hours that look like they need you, sorted on this Mac. Nothing is sent anywhere."
         case .feed: return "Every ding, newest first. Click one to jump to where it came from."
         case .catalogue: return "How often each app dings, with a bar chart of the last 24 hours. Click an app to see only its dings."
-        case .ignored: return "Apps Ding Detective skips completely. Add more, or start tracking one again."
+        case .ignored: return "Apps Dingbat skips completely. Add more, or start tracking one again."
         }
     }
 }
@@ -831,7 +835,7 @@ struct Sparkbars: View {
 
 // MARK: - Ignored apps
 
-/// Apps whose dings Ding Detective skips entirely: not logged, not listened to, not muted.
+/// Apps whose dings Dingbat skips entirely: not logged, not listened to, not muted.
 struct IgnoredView: View {
     @ObservedObject var store: DingStore
 
@@ -915,7 +919,7 @@ struct IgnoredView: View {
         panel.canChooseDirectories = false
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.prompt = "Ignore"
-        panel.message = "Choose apps whose dings Ding Detective should ignore"
+        panel.message = "Choose apps whose dings Dingbat should ignore"
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK else { return }
         for url in panel.urls {
@@ -983,8 +987,8 @@ struct PermissionCallout: View {
             }
             .buttonStyle(.plain)
             .tip(action == "Enable"
-                 ? "Asks macOS for System Audio Recording, so Ding Detective can hear (and in silent mode, mute) notification banner sounds. It never uses the microphone."
-                 : "Opens Privacy & Security → Full Disk Access. Add Ding Detective there so it can read what each notification said.")
+                 ? "Asks macOS for System Audio Recording, so Dingbat can hear (and in silent mode, mute) notification banner sounds. It never uses the microphone."
+                 : "Opens Privacy & Security → Full Disk Access. Add Dingbat there so it can read what each notification said.")
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accent.opacity(0.12)))
@@ -994,7 +998,7 @@ struct PermissionCallout: View {
 
 // MARK: - Bits
 
-/// The app icon's chartreuse bell tile. Wiggles whenever `ringing` changes.
+/// The app icon's lilac bat tile. Wiggles whenever `ringing` changes.
 struct BrandMark: View {
     let size: CGFloat
     var ringing: UUID?
@@ -1002,24 +1006,24 @@ struct BrandMark: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
-            .fill(Theme.brand)
+            .fill(Theme.lilac)
             .frame(width: size, height: size)
             .overlay(
                 RoundedRectangle(cornerRadius: size * 0.3, style: .continuous)
                     .strokeBorder(.white.opacity(0.45), lineWidth: 0.5)
             )
             .overlay(
-                Image(systemName: "bell.and.waves.left.and.right.fill")
-                    .font(.system(size: size * 0.42, weight: .semibold))
-                    .foregroundStyle(Theme.onAccent)
-                    .rotationEffect(.degrees(angle), anchor: .top)
+                BatFace()
+                    .fill(Theme.onLilac)
+                    .frame(width: size * 0.72, height: size * 0.72)
+                    .rotationEffect(.degrees(angle))
             )
-            .shadow(color: Theme.deep.opacity(0.45), radius: size * 0.15, y: size * 0.05)
+            .shadow(color: .black.opacity(0.3), radius: size * 0.15, y: size * 0.05)
             .modifier(Wiggle(trigger: ringing, angle: $angle))
     }
 }
 
-/// An app icon wearing a little chartreuse bell badge, so the capsule still reads as Ding Detective.
+/// An app icon wearing a little lilac bat badge, so the capsule still reads as Dingbat.
 struct BadgedIcon: View {
     let ding: Ding
     let size: CGFloat
@@ -1030,13 +1034,13 @@ struct BadgedIcon: View {
         AppIcon(ding: ding, size: size)
             .overlay(alignment: .bottomTrailing) {
                 Circle()
-                    .fill(Theme.brand)
+                    .fill(Theme.lilac)
                     .frame(width: size * 0.42, height: size * 0.42)
                     .overlay(
-                        Image(systemName: "bell.fill")
-                            .font(.system(size: size * 0.21, weight: .bold))
-                            .foregroundStyle(Theme.onAccent)
-                            .rotationEffect(.degrees(angle), anchor: .top)
+                        BatFace(simple: true)
+                            .fill(Theme.onLilac)
+                            .frame(width: size * 0.29, height: size * 0.29)
+                            .rotationEffect(.degrees(angle))
                     )
                     .overlay(Circle().strokeBorder(.black.opacity(0.55), lineWidth: 1.5))
                     .offset(x: size * 0.1, y: size * 0.08)

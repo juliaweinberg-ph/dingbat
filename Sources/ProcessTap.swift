@@ -100,7 +100,7 @@ final class ProcessTap {
         tapID = tap
 
         let aggregate: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Ding Detective Tap",
+            kAudioAggregateDeviceNameKey: "Dingbat Tap",
             kAudioAggregateDeviceUIDKey: UUID().uuidString,
             kAudioAggregateDeviceMainSubDeviceKey: outputUID,
             kAudioAggregateDeviceIsPrivateKey: true,

@@ -170,11 +170,11 @@ enum Permissions {
     }
 }
 
-/// Appends to ~/Library/Logs/DingDetective.log (handy for figuring out why something wasn't caught).
+/// Appends to ~/Library/Logs/Dingbat.log (handy for figuring out why something wasn't caught).
 /// Never log what a notification said. Starts fresh on each launch; see `resetDebugLog`.
 func debugLog(_ message: String) {
     let line = "\(Date().formatted(.iso8601)) \(message)\n"
-    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/DingDetective.log")
+    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Dingbat.log")
     if let handle = try? FileHandle(forWritingTo: url) {
         handle.seekToEndOfFile(); handle.write(line.data(using: .utf8)!); try? handle.close()
     } else {
@@ -184,5 +184,5 @@ func debugLog(_ message: String) {
 
 func resetDebugLog() {
     try? FileManager.default.removeItem(at: FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Library/Logs/DingDetective.log"))
+        .appendingPathComponent("Library/Logs/Dingbat.log"))
 }

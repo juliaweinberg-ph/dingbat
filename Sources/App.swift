@@ -209,9 +209,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func resetStatusItem() {
-        statusItem.button?.image = store.silent
-            ? NSImage(systemSymbolName: "bell.slash", accessibilityDescription: "Ding Detective (silent)")
-            : NSImage(systemSymbolName: "bell.and.waves.left.and.right", accessibilityDescription: "Ding Detective")
+        statusItem.button?.image = Bat.menuBarImage(silent: store.silent)
         statusItem.button?.title = ""
     }
 
@@ -253,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         })
         menu.addItem(item("Clear History") { [weak self] in self?.store.clear() })
         menu.addItem(.separator())
-        menu.addItem(item("Quit Ding Detective") { NSApp.terminate(nil) })
+        menu.addItem(item("Quit Dingbat") { NSApp.terminate(nil) })
     }
 
     private func item(_ title: String, checked: Bool = false, _ action: @escaping () -> Void) -> NSMenuItem {

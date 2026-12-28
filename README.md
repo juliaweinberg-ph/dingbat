@@ -1,4 +1,6 @@
-# Ding Detective
+# Dingbat
+
+*Formerly Ding Detective.*
 
 A floating desktop widget + menu bar item that tells you which app (or website) just made that sound, keeps a catalogue of every ding, and links you straight back to the source.
 
@@ -23,7 +25,7 @@ It leans toward flagging too much. Use the arrow and x buttons on a row (or the 
 
 ```bash
 ./build.sh
-open "build/Ding Detective.app"
+open "build/Dingbat.app"
 ```
 
 Needs only the Xcode Command Line Tools. Grant **System Audio Recording** (prompted on launch) and **Full Disk Access** (add the app manually) in System Settings → Privacy & Security.
@@ -35,8 +37,12 @@ tccutil reset AudioCapture com.cheapassjimmy.dingdetective
 tccutil reset SystemPolicyAllFiles com.cheapassjimmy.dingdetective
 ```
 
+### Updating from Ding Detective
+
+Quit Ding Detective first, then build and open Dingbat. Your history, settings and permissions carry over (the app keeps its old bundle ID for that reason). If you had Launch at Login on, check it's still ticked.
+
 ## Files
 
-- Data: `~/Library/Application Support/Ding Detective/dings.json`
-- Debug log: `~/Library/Logs/DingDetective.log`
-- Right-click the menu bar bell for: float vs. sit-on-desktop, ignored apps, launch at login, clear history.
+- Data: `~/Library/Application Support/Dingbat/dings.json`
+- Debug log: `~/Library/Logs/Dingbat.log`
+- Right-click the menu bar bat for: float vs. sit-on-desktop, ignored apps, launch at login, clear history.

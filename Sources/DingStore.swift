@@ -128,7 +128,7 @@ final class DingStore: ObservableObject {
     static let defaultIgnored: Set<String> = [
         "com.apple.Music", "com.spotify.client", "com.apple.QuickTimePlayerX", "com.apple.TV",
         "com.apple.podcasts", "us.zoom.xos", "com.apple.FaceTime", "com.microsoft.teams2",
-        "com.cheapassjimmy.dingdetective",
+        "com.cheapassjimmy.dingdetective", // Dingbat itself; the ID keeps the old name so permissions carry over
     ]
 
     private let correlationWindow: TimeInterval = 4
@@ -136,8 +136,13 @@ final class DingStore: ObservableObject {
     private var saveWork: DispatchWorkItem?
 
     init() {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("Ding Detective", isDirectory: true)
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let dir = support.appendingPathComponent("Dingbat", isDirectory: true)
+        // The app used to be called Ding Detective: bring its history along, once.
+        let oldDir = support.appendingPathComponent("Ding Detective", isDirectory: true)
+        if !FileManager.default.fileExists(atPath: dir.path) {
+            try? FileManager.default.moveItem(at: oldDir, to: dir)
+        }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         fileURL = dir.appendingPathComponent("dings.json")
         ignored = Set(UserDefaults.standard.stringArray(forKey: "ignored") ?? Array(Self.defaultIgnored))
