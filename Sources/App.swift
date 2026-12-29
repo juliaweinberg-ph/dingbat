@@ -196,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let icon = AppResolver.shared.icon(for: ding.bundleID, path: ding.appPath).copy() as! NSImage
             icon.size = NSSize(width: 16, height: 16)
             button.image = icon
-            button.title = " \(ding.appName)"
+            button.title = " \(ding.sourceName)"
         } else {
             button.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: nil)
             button.title = " System sound"

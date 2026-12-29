@@ -31,6 +31,20 @@ struct Ding: Codable, Identifiable, Equatable {
 
     var isIdentified: Bool { bundleID != nil }
 
+    /// The website behind a browser notification, as people know it: "Gmail", "claude.ai".
+    var siteName: String? {
+        guard let site else { return nil }
+        return MailSite(rawValue: site)?.name ?? (site.hasPrefix("www.") ? String(site.dropFirst(4)) : site)
+    }
+
+    /// What to call the sender: the website when it's known, otherwise the app.
+    var sourceName: String { siteName ?? appName }
+
+    /// The browser's name, kept short because the website is the headline.
+    var viaName: String? {
+        siteName == nil ? nil : appName.replacingOccurrences(of: "Google ", with: "").replacingOccurrences(of: "Microsoft ", with: "")
+    }
+
     var summary: String? {
         let parts = [title, body].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         return parts.isEmpty ? nil : parts.joined(separator: " — ")

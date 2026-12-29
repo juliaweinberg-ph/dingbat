@@ -223,11 +223,11 @@ struct CollapsedBar: View {
                         HStack(spacing: 11) {
                             BadgedIcon(ding: ding, size: 36, ringing: store.lastHeardID)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(ding.isIdentified ? ding.appName : "System sound")
+                                Text(ding.isIdentified ? ding.sourceName : "System sound")
                                     .font(Theme.rounded(13.5, .semibold))
                                     .foregroundStyle(.white)
                                     .lineLimit(1)
-                                Text(ding.summary ?? ding.site ?? (ding.isIdentified ? "Made a sound" : "Played by macOS"))
+                                Text(ding.summary ?? (ding.isIdentified ? "Made a sound" : "Played by macOS"))
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(.white.opacity(0.58))
                                     .lineLimit(1)
@@ -237,7 +237,7 @@ struct CollapsedBar: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .tip(ding.isIdentified ? "Latest ding: \(ding.appName). Click to open \(ding.site ?? "it")."
+                    .tip(ding.isIdentified ? "Latest ding: \(ding.sourceName)\(ding.viaName.map { " in " + $0 } ?? ""). Click to open it."
                                            : "Latest ding: a sound macOS played for a notification. It gets matched to an app once the notification shows up.")
 
                     Text(shortRelative(ding.date, now: context.date))
@@ -438,8 +438,14 @@ struct NeedsRow: View {
             AppIcon(ding: ding, size: 30)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(ding.title ?? ding.appName)
+                    Text(ding.title ?? ding.sourceName)
                         .font(Theme.rounded(12.5, .semibold)).foregroundStyle(.white).lineLimit(1)
+                    if let site = ding.siteName, ding.title != nil {
+                        Text(site)
+                            .font(Theme.rounded(10.5, .bold)).foregroundStyle(Theme.accent).lineLimit(1)
+                            .padding(.horizontal, 6).padding(.vertical, 1.5)
+                            .background(Capsule().fill(Theme.accent.opacity(0.14)))
+                    }
                     if item.ids.count > 1 {
                         Text("\(item.ids.count)").font(Theme.rounded(10.5, .bold)).foregroundStyle(.white.opacity(0.45))
                             .tip("\(item.ids.count) notifications in this conversation")
@@ -449,6 +455,7 @@ struct NeedsRow: View {
                         Text(shortRelative(ding.date, now: now))
                             .font(Theme.rounded(11, .medium).monospacedDigit())
                             .foregroundStyle(.white.opacity(0.4))
+                            .fixedSize()
                     }
                 }
                 let ask = store.ask(for: item)
@@ -505,7 +512,7 @@ func openDescription(_ ding: Ding) -> String {
         if let mail = ding.site.flatMap(MailSite.init(rawValue:)) { return "Click to find this email in \(mail.name)." }
         return "Click to open this conversation in \(ding.appName)."
     }
-    return ding.isIdentified ? "Click to open \(ding.site ?? ding.appName)." : "macOS played this sound for a notification."
+    return ding.isIdentified ? "Click to open \(ding.sourceName)." : "macOS played this sound for a notification."
 }
 
 // MARK: - Hero
@@ -527,10 +534,13 @@ struct HeroCard: View {
                             Text("LATEST DING · \(relative(ding.date, now: now).uppercased())")
                                 .font(Theme.rounded(9.5, .bold)).tracking(0.6)
                                 .foregroundStyle(.white.opacity(0.55))
-                            Text(ding.isIdentified ? ding.appName : "A system sound")
-                                .font(Theme.rounded(19, .bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(1)
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                Text(ding.isIdentified ? ding.sourceName : "A system sound")
+                                    .font(Theme.rounded(19, .bold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(1)
+                                ViaLabel(ding: ding)
+                            }
                         }
                         Spacer(minLength: 0)
                     }
@@ -541,7 +551,7 @@ struct HeroCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if ding.isIdentified {
                         HStack(spacing: 5) {
-                            Text(store.canOpenSite(ding) ? "Open \(ding.site ?? "")" : "Open \(ding.appName)")
+                            Text(store.canOpenSite(ding) ? "Open \(ding.sourceName)" : "Open \(ding.appName)")
                                 .lineLimit(1)
                             Image(systemName: "arrow.up.right")
                         }
@@ -669,13 +679,11 @@ struct DingRow: View {
                 .opacity(ding.heard ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(ding.isIdentified ? ding.appName : "System sound")
+                    Text(ding.isIdentified ? ding.sourceName : "System sound")
                         .font(Theme.rounded(12.5, .semibold))
                         .foregroundStyle(.white.opacity(ding.heard ? 1 : 0.6))
                         .lineLimit(1)
-                    if let site = ding.site {
-                        Text(site).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
-                    }
+                    ViaLabel(ding: ding)
                 }
                 Text(ding.summary ?? (ding.heard ? "Made a sound" : "Silent notification"))
                     .font(.system(size: 11.5))
@@ -1164,6 +1172,17 @@ struct EmptyState: View {
             Text(text).font(Theme.rounded(12, .medium)).foregroundStyle(.white.opacity(0.45))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// "in Chrome", beside a website's name.
+struct ViaLabel: View {
+    let ding: Ding
+    var body: some View {
+        if let via = ding.viaName {
+            Text("in \(via)").font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.45))
+                .lineLimit(1).fixedSize()
+        }
     }
 }
 
